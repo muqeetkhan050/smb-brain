@@ -1,4 +1,7 @@
 from fastapi import FastAPI
+from sqlalchemy import text
+from smb_brain.db import engine
+
 
 app = FastAPI(
     title="SMB Brain",
@@ -14,4 +17,6 @@ def read_root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy"}
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    return {"status": "healthy", "database": "healthy"}
