@@ -1,13 +1,16 @@
 from fastapi import FastAPI
 from sqlalchemy import text
-from smb_brain.db import engine
 
+from smb_brain.db import engine
+from smb_brain.routers import documents
 
 app = FastAPI(
     title="SMB Brain",
     version="0.1.0",
     description="Knowledge management layer for small businesses",
 )
+
+app.include_router(documents.router)
 
 
 @app.get("/")
