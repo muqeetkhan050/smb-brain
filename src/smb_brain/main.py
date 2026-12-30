@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from smb_brain.db import engine
-from smb_brain.routers import documents
+from smb_brain.routers import documents, questions
 
 app = FastAPI(
     title="SMB Brain",
@@ -11,6 +11,7 @@ app = FastAPI(
 )
 
 app.include_router(documents.router)
+app.include_router(questions.router)
 
 
 @app.get("/")
