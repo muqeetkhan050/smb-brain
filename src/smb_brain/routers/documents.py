@@ -5,8 +5,10 @@ from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from smb_brain.chunking import chunk_text
 from smb_brain.db import get_db
-from smb_brain.models import Document
+from smb_brain.embeddings import embed_documents
+from smb_brain.models import Chunk, Document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -21,6 +23,12 @@ def upload_document(file: UploadFile, db: Session = Depends(get_db)):
     reader = PdfReader(file.file)
     content = "\n".join(page.extract_text() or "" for page in reader.pages)
 
+    if not content.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="No text found in this PDF. It may be a scanned image; scanned PDFs aren't supported yet.",
+        )
+
     # 3. build the row
     document = Document(
         title=Path(file.filename).stem,
@@ -29,7 +37,17 @@ def upload_document(file: UploadFile, db: Session = Depends(get_db)):
         content=content,
     )
 
-    # 4. save it
+    # 4. split into chunks and embed them all in one Voyage call
+    pieces = chunk_text(content)
+    vectors = embed_documents(pieces)
+
+    document.chunks = [
+        Chunk(chunk_index=i, content=piece, embedding=vector)
+        for i, (piece, vector) in enumerate(zip(pieces, vectors))
+    ]
+    document.status = "ready"
+
+    # 5. save it
     db.add(document)
     db.commit()
     db.refresh(document)
@@ -39,6 +57,7 @@ def upload_document(file: UploadFile, db: Session = Depends(get_db)):
         "title": document.title,
         "status": document.status,
         "characters": len(content),
+        "chunks": len(pieces),
     }
 
 
